@@ -34,8 +34,7 @@ def main():
         writer = csv.DictWriter(file, fieldnames=['condition', 'metric', 'count', 'total', 'rate'])
         writer.writeheader()
         writer.writerows(metrics(rows))
-    for name in ('comparison.png', 'handoff-reels.png'):
-        shutil.copyfile(args.run / name, args.output / name)
+    shutil.copyfile(args.run / 'comparison.png', args.output / 'comparison.png')
 
 
 if __name__ == '__main__':

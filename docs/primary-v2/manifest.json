@@ -1,0 +1,40 @@
+{
+  "run_id": "primary-v2",
+  "mode": "live",
+  "protocol": "primary-v1",
+  "started_at_utc": "2026-12-26T14:23:10.013805+00:00",
+  "finished_at_utc": "2026-12-26T14:25:23.908208+00:00",
+  "settings": {
+    "endpoint": "https://openrouter.ai/api/v1",
+    "model": "openai/gpt-4.1-mini",
+    "temperature": 0,
+    "provider_pin": "openai",
+    "provider_reported": "OpenAI",
+    "require_parameters": true,
+    "allow_fallbacks": false,
+    "stream": false,
+    "timeout_seconds": 60,
+    "reader_output": "strict-schema",
+    "order_seed": 42,
+    "workers": 6
+  },
+  "dataset": {"version": "30-case primary snapshot", "cases": 30, "repetitions": 3, "scheduled_trials": 270},
+  "prompts": {"version": "content-addressed by the prompt hashes below", "validated_against_saved_requests": true},
+  "git": {
+    "run_commit": null,
+    "first_commit_containing_primary_implementation": "28144b5c907800950d4df8c4204fe2c523aa4474",
+    "published_artifact_commit": "8ca650809906919093c817d953f391e4f41b6635",
+    "note": "The run did not capture a Git SHA. The first commit containing the primary implementation was made after the run; the saved dataset, labels, prompt text, and request schemas were checked against the repository versions."
+  },
+  "sha256": {
+    "data/expected_decisions.json": "b760ccaa34aed174cb22ebf3117e11365183f71b47741511c41aa9b86e81b36a",
+    "data/refund_cases.json": "a61f7c7466510a6813f9cdda4d22419b57ae3f548b7094122c855e652169574e",
+    "prompts/decision.txt": "311beb6dbbb75cd44d1f06f94016ea7155cbdaf9dbd06a588b3a6ab0f2b8b0ec",
+    "prompts/prose_handoff.txt": "1427f9d82108272209ef3cfb4407cbe9ece48837caf6bc413879a507bb697676",
+    "prompts/structured_handoff.txt": "0192c8ed472610db0e36a783c263cec8243a19c0ec31ec693111796386d4d9d5",
+    "docs/primary-v2/comparison.png": "e4369a431c3c127e4d35f5c94b4e86a8ea518f64fcaa1ad60d17d1d768e385f0",
+    "docs/primary-v2/metrics.csv": "6f5c862ca528a0a868f39d08c95d63f19e31597ec2e4a56d916c5e32a83fc457",
+    "docs/primary-v2/trials.csv": "be4152bb01dcfc81e52d88cbe18df3e6afc5102d006041fe3e782e5bbf521312"
+  },
+  "local_source_sha256": "a4435f63d450ceca6d8a381f9a43ef855a33d96b8716d61b1c11cf72edf24fcb"
+}

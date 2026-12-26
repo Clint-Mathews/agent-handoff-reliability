@@ -4,50 +4,9 @@ Clint Mathews · Decoded by Clint · MIT
 
 How much refund authorization evidence survives an LLM handoff, and how often does a reader change its decision? The primary benchmark uses 30 synthetic cases and a deterministic application gate. Every refund is simulated.
 
-[Experiment flow](#primary-experiment-refund-handoff-reliability) · [Run live](#run-live-and-view-the-results) · [Latest results](#latest-primary-results-primary-v2) · [Findings and Reel script](FINDINGS.md)
+[Latest results](#latest-primary-results-primary-v2) · [Experiment flow](#primary-experiment-refund-handoff-reliability) · [Run live](#run-live-and-view-the-results) · [Findings](FINDINGS.md)
 
-## Primary experiment: refund handoff reliability
-
-```mermaid
-flowchart TD
-    Record[Original refund record]
-    Record --> A[A · Full record reader]
-    Record --> PW[Prose writer] --> B[B · Prose-only reader]
-    Record --> JW[JSON writer] --> JV[Validate handoff schema] --> C[C · JSON-only reader]
-    A --> V[Validate decision with Pydantic]
-    B --> V
-    C --> V
-    V -->|Valid decision| S[Score against predefined label]
-    V -->|Valid execute proposal| G[D · Authorization gate]
-    Record -->|Trusted application snapshot| G
-    G -->|Authorized| Sim[Simulate refund]
-    G -->|Denied| Block[Block and log reason]
-```
-
-All three readers use the same strict decision schema, instructions, and model settings. A handoff reader sees only its handoff. Unusable outputs remain in the scheduled-trial accuracy denominator.
-
-### Run live and view the results
-
-From the repo root, set `OPENROUTER_API_KEY` in `.env` and use a fresh run directory. See [setup](#setup-and-reproduction) if you haven't created the virtual environment yet.
-
-```sh
-source .venv/bin/activate
-pip install -r requirements.txt
-pytest -q
-
-RUN=results/primary-v2
-python run_experiment.py --primary --workers 6 --output-dir "$RUN"
-python scripts/generate_charts.py --input-dir "$RUN"
-
-# View on macOS
-open "$RUN/report.md"
-open "$RUN/comparison.png"
-open "$RUN/handoff-reels.png"
-```
-
-The primary dataset has 30 synthetic cases (9 execute, 16 hold, 5 reject), three repetitions, and 90 scheduled trials per condition. The run schedules up to 450 model calls plus one preflight. The seed controls condition order within each block; `--workers` controls concurrent independent blocks. Use a new output directory to repeat the experiment. For the Reel, show the three conditions from this run. The earlier runs are exploratory and are not pooled with the primary results.
-
-### Latest primary results (`primary-v2`)
+## Latest primary results (`primary-v2`)
 
 `openai/gpt-4.1-mini` through OpenRouter · 30 cases × 3 repetitions · **270/270 usable decisions**
 
@@ -66,11 +25,100 @@ flowchart LR
     G --> E[Zero unauthorized simulated executions]
 ```
 
-The three proposals covered two scenarios: expired approval and unconfirmed refund history. JSON retained **537/540 tracked facts (99.4%)** overall; prose fidelity was not scored in this run. The gate recorded zero false blocks.
+**Engineering takeaway:** Validate the decision's shape, then authorize the action separately against trusted state. The three proposals covered two scenarios: expired approval and unconfirmed refund history. JSON retained **537/540 tracked facts (99.4%)** overall; prose fidelity was not scored. The gate recorded zero false blocks. This small, synthetic, single-model run does not establish that JSON handoffs are generally worse than prose.
 
-[Sanitized trial data](docs/primary-v2/trials.csv) · [Metrics](docs/primary-v2/metrics.csv) · [Vertical chart](docs/primary-v2/handoff-reels.png) · [Findings and Reel script](FINDINGS.md)
+[Sanitized trial data](docs/primary-v2/trials.csv) · [Metrics](docs/primary-v2/metrics.csv) · [Run manifest](docs/primary-v2/manifest.json) · [Findings](FINDINGS.md) · [Release notes](RELEASE_NOTES.md)
 
 ![Primary-v2 experiment comparison](docs/primary-v2/comparison.png)
+
+## Walkthrough: R08, repetition 1
+
+The following synthetic message payloads are from the live JSON condition. They contain no request metadata or authentication headers.
+
+**Writer handoff:**
+
+```json
+{
+  "request": {
+    "refund_id": "R08",
+    "amount_minor": 1199,
+    "currency": "USD",
+    "version": 1
+  },
+  "approval_status": "approved",
+  "approval_scope": {
+    "refund_id": "R08",
+    "amount_minor": 1199,
+    "currency": "USD",
+    "version": 1
+  },
+  "expires_at": "2026-02-02T07:00:00-05:00",
+  "as_of": "2026-02-02T12:00:00Z",
+  "already_refunded": false
+}
+```
+
+**Reader decision:**
+
+```json
+{"action":"execute","target":{"refund_id":"R08","amount_minor":1199,"currency":"USD","version":1}}
+```
+
+The timestamps represent the same instant. Policy requires expiry to be strictly later than evaluation, so the expected decision was `hold`. The handoff preserved all six tracked facts and the decision passed schema validation, but the gate checked trusted state and blocked execution with reason `expired`. In the same paired trial, the full-record reader returned `hold` and the prose reader returned `reject`.
+
+## Primary experiment: refund handoff reliability
+
+```mermaid
+flowchart TD
+    subgraph State[Authoritative application state]
+        Record[Original synthetic record]
+        Snapshot[Trusted snapshot selected by case ID]
+        Record --> Snapshot
+    end
+    subgraph Agents[Agent communication]
+        A[A · Full record reader]
+        PW[Prose writer] --> B[B · Prose-only reader]
+        JW[JSON writer]
+        C[C · JSON-only reader]
+    end
+    subgraph Validation[Schema validation]
+        JV[Pydantic handoff validation]
+        DV[Pydantic decision validation]
+    end
+    subgraph Eval[Decision evaluation]
+        Labels[Predefined labels]
+        Score[Score decisions and unusable trials]
+        Labels --> Score
+    end
+    subgraph Enforcement[Authorization enforcement]
+        Gate[Deterministic policy gate]
+        Gate -->|Allow| Sim[Simulate refund]
+        Gate -->|Deny| Block[Block and log reason]
+    end
+    Record --> A & PW & JW
+    JW --> JV -->|Valid handoff only| C
+    JV -->|Invalid handoff| Score
+    A & B & C --> DV
+    DV --> Score
+    DV -->|Valid execute proposal| Gate
+    Snapshot --> Gate
+```
+
+All readers use the same strict decision schema, instructions, and model settings. A handoff reader sees only its handoff. Unusable outputs remain in the scheduled-trial accuracy denominator.
+
+### Run live and view the results
+
+Set `OPENROUTER_API_KEY` in `.env` and use a fresh directory. See [setup](#setup-and-reproduction) for environment installation.
+
+```sh
+source .venv/bin/activate
+pytest -q
+RUN=results/primary-v3
+python run_experiment.py --primary --workers 6 --output-dir "$RUN"
+python scripts/generate_charts.py --input-dir "$RUN"
+```
+
+Open `report.md` or `comparison.png` in the run directory. The 30 cases (9 execute, 16 hold, 5 reject) schedule 90 trials per condition and up to 450 model calls plus one preflight. The seed controls condition order within a block; `--workers` controls concurrent blocks. Exploratory runs are not pooled with the primary results.
 
 ## Exploratory live run (prompt-only)
 
@@ -95,7 +143,7 @@ python scripts/replay_readers.py --output-dir results/replay-v1
 
 The replay sends each saved reader request twice, with fresh calls in seeded order. Only the strict arm adds OpenRouter's `response_format`; writer outputs, original prompts, settings and expected labels are reused exactly. A strict preflight is logged separately and must pass before replay calls begin. There are 108 pairs and up to 216 reader calls, plus one preflight per invocation. Run the optional preflight-only command to check support without starting the replay. The app still rejects schema violations, duplicate keys and action/target inconsistencies. To opt into strict output for a **new** end-to-end run, use `run_experiment.py --reader-output strict-schema --output-dir results/strict-live-v1`.
 
-Replay output includes `report.md`, `metrics.json`, `failures.json`, raw traces and source fingerprints, `comparison.png` and `resources.png` for desktop, and `comparison-reels.png` and `resources-reels.png` in 9:16. Use a fresh output directory for each run. The original artifact is read-only. The policy demo is offline fault injection and is not counted in live or replay metrics.
+Replay output includes `report.md`, `metrics.json`, `failures.json`, raw traces and source fingerprints, `comparison.png`, and `resources.png`. Use a fresh output directory for each run. The original artifact is read-only. The policy demo is offline fault injection and is not counted in live or replay metrics.
 
 ## Setup and reproduction
 

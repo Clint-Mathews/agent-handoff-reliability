@@ -129,7 +129,7 @@ def charts(directory, summary):
                               [('Wrong', 'newly_wrong'), ('Unusable', 'newly_unusable')]]),
               ('Unauthorized proposals', arms('unauthorized_proposals')),
               ('Invalid simulated executions', arms('invalid_executions'))]
-    for name, shape, size in [('comparison', (2, 4), (15, 7)), ('comparison-reels', (4, 2), (9, 16))]:
+    for name, shape, size in [('comparison', (2, 4), (15, 7))]:
         fig, axes = plt.subplots(*shape, figsize=size, layout='constrained')
         for ax, (title, series) in zip(axes.flat, panels):
             for i, (label, (n, d)) in enumerate(series):
@@ -147,7 +147,7 @@ def charts(directory, summary):
 
     resource_panels = [('Median latency (ms)', 'median_latency_ms'), ('Reported tokens', 'total_tokens'),
                        ('Reported cost (USD)', 'reported_cost_usd')]
-    for name, shape, size in [('resources', (1, 3), (12, 4)), ('resources-reels', (3, 1), (9, 16))]:
+    for name, shape, size in [('resources', (1, 3), (12, 4))]:
         fig, axes = plt.subplots(*shape, figsize=size, layout='constrained')
         for ax, (title, key) in zip(axes.flat, resource_panels):
             labels = []

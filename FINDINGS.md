@@ -16,10 +16,6 @@ JSON retained **537/540 tracked facts (99.4%)** by deterministic comparison. Pro
 
 Median reader latency was about 1.28–1.33 seconds across conditions. Total tokens reported for readers were 36,309 (full record), 33,876 (prose), and 35,290 (JSON). Handoff writers used an additional 28,821 (prose) or 65,641 (JSON) tokens; these counts include the different writer prompts.
 
-## Technical Reel script
+The results are descriptive: repeated calls are not independent new scenarios, and this one-model, one-provider run does not establish that one handoff format is generally better.
 
-> All 270 decisions passed the schema. But three JSON handoffs preserved every tracked fact and still led to unauthorized refund proposals. The application blocked all three by checking the original approval and refund state. Validate the output's shape, then authorize the action against trusted state.
-
-Show the three-condition chart, then illustrate one of the unknown-history blocks. Use “30 synthetic cases, three repetitions” on screen. The cases, one model, and one provider give a descriptive result; repeated calls are not independent new scenarios, and this is not evidence that one handoff format is universally better.
-
-Public artifacts: [sanitized trials](docs/primary-v2/trials.csv), [metrics](docs/primary-v2/metrics.csv), [comparison chart](docs/primary-v2/comparison.png), and [vertical chart](docs/primary-v2/handoff-reels.png). Raw traces remain local.
+Public artifacts: [sanitized trials](docs/primary-v2/trials.csv), [metrics](docs/primary-v2/metrics.csv), and [comparison chart](docs/primary-v2/comparison.png). Raw traces remain local.

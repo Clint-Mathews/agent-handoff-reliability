@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: "If you use this benchmark, please cite this software."
+title: "Agent Handoff Reliability"
+type: software
+authors:
+  - family-names: Mathews
+    given-names: Clint
+repository-code: "https://github.com/Clint-Mathews/agent-handoff-reliability"
+version: "1.0.0"
+license: MIT

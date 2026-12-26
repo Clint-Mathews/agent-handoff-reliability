@@ -66,27 +66,5 @@ def main():
     fig.savefig(directory / 'comparison.png', dpi=180)
     plt.close(fig)
 
-    fig, axes = plt.subplots(3, 1, figsize=(9, 16), layout='constrained')
-    for ax, (title, metric) in zip(axes, [
-        ('Correct decisions', 'decision_accuracy'),
-        ('Usable decisions', 'decision_validity'),
-        ('Decision changes vs. full record', 'paired_decision_change'),
-    ]):
-        for i, condition in enumerate('ABC'):
-            row = index.get((condition, metric))
-            rate = row['rate'] if row else None
-            ax.barh(i, rate or 0, color='#285680', height=.48)
-            text = f"{row['count']}/{row['total']}" if rate is not None else ('Baseline' if condition == 'A' else 'N/A')
-            ax.text(min((rate or 0) + .025, 1.02), i, text, va='center', fontsize=13)
-        ax.set(title=title, yticks=range(3), yticklabels=['Full record', 'Prose handoff', 'JSON handoff'], xlim=(0, 1.16))
-        ax.set_xticks([0, .5, 1], ['0%', '50%', '100%'])
-        ax.invert_yaxis()
-        ax.spines[['top', 'right']].set_visible(False)
-    mode = 'MOCK' if run['mode'] == 'mock' else run.get('reader_output', 'prompt-only')
-    fig.suptitle(f'Refund handoff reliability\n{mode} · {len(run["trials"])} scheduled trials', fontsize=22)
-    fig.savefig(directory / 'handoff-reels.png', dpi=120)
-    plt.close(fig)
-
-
 if __name__ == '__main__':
     main()
