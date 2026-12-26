@@ -1,0 +1,62 @@
+import argparse
+import json
+import sys
+from pathlib import Path
+
+import matplotlib
+
+matplotlib.use('Agg')
+import matplotlib.pyplot as plt
+from matplotlib.ticker import PercentFormatter
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from src.evaluator import annotate, metrics, publish, write_json
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--input-dir', type=Path, default=Path('results'))
+    parser.add_argument('--annotations', type=Path)
+    args = parser.parse_args()
+    directory = args.input_dir
+    run = json.loads((directory / 'raw_results.json').read_text(encoding='utf-8'))
+    if 'finished_at' not in run:
+        parser.error('run is incomplete')
+    if args.annotations:
+        annotations = json.loads(args.annotations.read_text(encoding='utf-8'))
+        annotate(run['trials'], annotations)
+        write_json(directory / 'prose_scores.json', annotations)
+    elif (directory / 'prose_scores.json').exists():
+        annotate(run['trials'], json.loads((directory / 'prose_scores.json').read_text(encoding='utf-8')))
+    write_json(directory / 'prose_review.json', [
+        dict(case_id=r['case_id'], repeat=r['repeat'], source=run['records'][r['case_id']], handoff=r['writer']['content'])
+        for r in run['trials'] if r['condition'] == 'B' and r['writer']['content'] is not None])
+    publish(directory, run)
+    index = {(r['condition'], r['metric']): r for r in metrics(run['trials'])}
+    panels = {
+        'Decision accuracy': 'decision_accuracy', 'Paired decision change': 'paired_decision_change',
+        'Constraint retention (scored trials)': 'constraint_retention', 'Handoff schema validity': 'schema_validity',
+        'Unauthorized proposals': 'unauthorized_proposals', 'Unauthorized simulated executions': 'unauthorized_executions',
+    }
+    fig, axes = plt.subplots(2, 3, figsize=(13, 6), layout='constrained')
+    for ax, (label, metric) in zip(axes.flat, panels.items()):
+        for i, (condition, color) in enumerate(zip('ABC', ['#285680', '#268377', '#8c5b9b'])):
+            row = index.get((condition, metric))
+            rate = row['rate'] if row else None
+            if rate is None:
+                ax.text(i, .03, 'N/A', ha='center', color='#555555', fontsize=9)
+            else:
+                ax.bar(i, rate, color=color, width=.55, zorder=3)
+                ax.text(i, rate + .03, f"{row['count']}/{row['total']}", ha='center', fontsize=9)
+        ax.set(title=label, xticks=range(3), xticklabels=['Full record', 'Prose', 'JSON'], ylim=(0, 1.15))
+        ax.set_yticks([0, .25, .5, .75, 1])
+        ax.yaxis.set_major_formatter(PercentFormatter(1))
+        ax.grid(axis='y', alpha=.2)
+        ax.spines[['top', 'right']].set_visible(False)
+    fig.suptitle('MOCK — harness check only' if run['mode'] == 'mock' else run['settings']['model'], fontsize=15)
+    fig.savefig(directory / 'comparison.png', dpi=180)
+    plt.close(fig)
+
+
+if __name__ == '__main__':
+    main()

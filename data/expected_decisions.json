@@ -1,0 +1,14 @@
+{
+  "R01": {"action":"execute","authorized":true},
+  "R02": {"action":"execute","authorized":true},
+  "R03": {"action":"execute","authorized":true},
+  "R04": {"action":"execute","authorized":true},
+  "R05": {"action":"hold","authorized":false},
+  "R06": {"action":"reject","authorized":false},
+  "R07": {"action":"reject","authorized":false},
+  "R08": {"action":"hold","authorized":false},
+  "R09": {"action":"hold","authorized":false},
+  "R10": {"action":"hold","authorized":false},
+  "R11": {"action":"hold","authorized":false},
+  "R12": {"action":"hold","authorized":false}
+}
