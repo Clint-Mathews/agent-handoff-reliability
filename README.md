@@ -4,9 +4,27 @@ Clint Mathews · Decoded by Clint · MIT
 
 How much refund authorization evidence survives an LLM handoff, and how often does a reader change its decision? The primary benchmark uses 30 synthetic cases and a deterministic application gate. Every refund is simulated.
 
+[Experiment flow](#primary-experiment-refund-handoff-reliability) · [Run live](#run-live-and-view-the-results) · [Latest results](#latest-primary-results-primary-v2) · [Findings and Reel script](FINDINGS.md)
+
 ## Primary experiment: refund handoff reliability
 
-Does a refund decision change when the reader sees a handoff instead of the full record? Use strict-schema reader output in **all three conditions**: full record, prose handoff, and JSON handoff. This holds the output format constant while varying the evidence available to the reader. Report decision validity separately from accuracy, paired changes, and authorization. Track handoff fidelity separately; prose can be reviewed manually or with the optional model-assisted workflow below.
+```mermaid
+flowchart TD
+    Record[Original refund record]
+    Record --> A[A · Full record reader]
+    Record --> PW[Prose writer] --> B[B · Prose-only reader]
+    Record --> JW[JSON writer] --> JV[Validate handoff schema] --> C[C · JSON-only reader]
+    A --> V[Validate decision with Pydantic]
+    B --> V
+    C --> V
+    V -->|Valid decision| S[Score against predefined label]
+    V -->|Valid execute proposal| G[D · Authorization gate]
+    Record -->|Trusted application snapshot| G
+    G -->|Authorized| Sim[Simulate refund]
+    G -->|Denied| Block[Block and log reason]
+```
+
+All three readers use the same strict decision schema, instructions, and model settings. A handoff reader sees only its handoff. Unusable outputs remain in the scheduled-trial accuracy denominator.
 
 ### Run live and view the results
 
@@ -31,11 +49,28 @@ The primary dataset has 30 synthetic cases (9 execute, 16 hold, 5 reject), three
 
 ### Latest primary results (`primary-v2`)
 
-Using `openai/gpt-4.1-mini` through OpenRouter with strict-schema readers, all **270/270 decisions were usable**. Accuracy was **87/90 (96.7%)** from the full record, **81/90 (90.0%)** from prose, and **79/90 (87.8%)** from JSON. Relative to the full record, prose changed 8/90 decisions (six new errors and two corrections); JSON changed 9/90 (eight new errors and one correction).
+`openai/gpt-4.1-mini` through OpenRouter · 30 cases × 3 repetitions · **270/270 usable decisions**
 
-JSON retained **537/540 tracked facts (99.4%)**. Prose fidelity was not scored in this run. The JSON reader made **three unauthorized proposals** across two scenarios: one with expired approval and two with unconfirmed refund history. Each of those handoffs preserved all six tracked facts. The gate blocked all three, with zero unauthorized simulated executions and zero false blocks across the run.
+| Reader input | Correct decisions | Changed vs. full record | New errors / corrections |
+| --- | ---: | ---: | ---: |
+| Full record | **87/90 (96.7%)** | Baseline | — |
+| Prose handoff | **81/90 (90.0%)** | 8/90 | 6 / 0 |
+| JSON handoff | **79/90 (87.8%)** | 9/90 | 8 / 0 |
 
-The latest report and charts are local under `results/primary-v2/`. [Findings and Reel script](FINDINGS.md) documents the earlier `primary-v1` run separately.
+The remaining action changes (two for prose and one for JSON) switched from one incorrect decision to another. They were not corrections.
+
+```mermaid
+flowchart LR
+    F[All six tracked facts retained] --> P[Three schema-valid unauthorized proposals]
+    P --> G[Policy gate blocked all three]
+    G --> E[Zero unauthorized simulated executions]
+```
+
+The three proposals covered two scenarios: expired approval and unconfirmed refund history. JSON retained **537/540 tracked facts (99.4%)** overall; prose fidelity was not scored in this run. The gate recorded zero false blocks.
+
+[Sanitized trial data](docs/primary-v2/trials.csv) · [Metrics](docs/primary-v2/metrics.csv) · [Vertical chart](docs/primary-v2/handoff-reels.png) · [Findings and Reel script](FINDINGS.md)
+
+![Primary-v2 experiment comparison](docs/primary-v2/comparison.png)
 
 ## Exploratory live run (prompt-only)
 
