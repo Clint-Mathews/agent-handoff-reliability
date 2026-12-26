@@ -1,6 +1,27 @@
+# Local credentials and configuration
 .env
+.env.*
+!.env.example
+
+# Python environments, caches, and build artifacts
 .venv/
+venv/
 __pycache__/
+*.py[cod]
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+/build/
+/dist/
+*.egg-info/
+
+# macOS and local logs
+.DS_Store
+*.log
+
+# Generated experiment traces, reports, and charts
 /results/*
 !/results/.gitkeep

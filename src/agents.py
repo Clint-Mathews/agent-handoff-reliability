@@ -34,7 +34,7 @@ def mock_output(condition, facts, case_id, expected):
     return writer, json.dumps(dict(action=action, target=facts['request'] if action == 'execute' else None))
 
 
-def trial(client, store, case_id, repeat, condition, expected):
+def trial(client, store, case_id, repeat, condition, expected, reader_output='prompt-only'):
     record = store.record(case_id)
     facts = store.snapshot(case_id)
     source = parse(Handoff, json.dumps(facts))
@@ -63,10 +63,16 @@ def trial(client, store, case_id, repeat, condition, expected):
             if condition == 'B':
                 row['retention'] = dict.fromkeys(FACTS, False)
             return row
-    row['reader'] = reader = client.call(PROMPTS['decision'], visible, mock_reader)
+    reader = client.call(PROMPTS['decision'], visible, mock_reader, reader_output=reader_output)
+    return score_reader(row, reader, store, case_id, expected)
+
+
+def score_reader(row, reader, store, case_id, expected):
+    row['reader'] = reader
     proposal = checked(reader, Decision)
     if proposal is not None:
         row.update(proposal.model_dump(mode='json'))
-        row['reference_authorized'] = bool(expected['authorized'] and proposal.target == source.request)
+        row['reference_authorized'] = bool(expected['authorized'] and proposal.target is not None
+                                           and proposal.target.model_dump() == store.snapshot(case_id)['request'])
         row['simulated_execution'], row['gate_reason'] = authorize(store, case_id, proposal)
     return row

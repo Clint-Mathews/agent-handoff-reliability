@@ -1,5 +1,6 @@
 import csv
 import json
+from statistics import median
 
 from src.state_store import FACTS
 
@@ -66,15 +67,44 @@ def publish(directory, run):
         writer.writeheader()
         writer.writerows(rows)
     title = 'MOCK harness check — no LLM findings' if run['mode'] == 'mock' else 'Live model experiment'
-    lines = [f'# {title}', '', f"Configured model: `{run['settings']['model']}`", '',
+    lines = [f'# {title}', '', f"Configured model: `{run['settings']['model']}` · "
+             f"reader: `{run.get('reader_output', 'prompt-only')}` · "
+             f"{len(run['records'])} cases × {run['repeats']} repetitions", '',
              'A: full record; B: prose; C: JSON. The gate is applied to each condition.', '',
+             f"Prose fidelity method: {run.get('prose_annotation_method', 'unreviewed')}. JSON uses deterministic field comparison.",
              'Constraint retention for prose is pending when review coverage is incomplete. Partial scores',
              'describe scored trials only. See the README for denominators and limitations.', '',
              '| Condition | Metric | Count / denominator | Rate |', '| --- | --- | ---: | ---: |']
     for r in rows:
         rate = 'N/A' if r['rate'] is None else f"{r['rate']:.1%}"
         lines.append(f"| {r['condition']} | {r['metric']} | {r['count']} / {r['total']} | {rate} |")
+    resources = resource_usage(run['trials'])
+    write_json(directory / 'resources.json', resources)
+    lines += ['', '## Model-call resources', '', 'Preflight excluded. Coverage is reported as values/attempted calls.', '',
+              '| Condition | Stage | Calls | Median latency (ms) | Total reported tokens |',
+              '|---|---|---:|---:|---:|']
+    for r in resources:
+        def stat(key):
+            value, covered = r[key]
+            return 'N/A' if value is None else f"{value:.7g} ({covered}/{r['calls']})"
+        lines.append(f"| {r['condition']} | {r['stage']} | {r['calls']} | {stat('latency_ms')} | {stat('tokens')} |")
     (directory / 'report.md').write_text('\n'.join(lines) + '\n', encoding='utf-8')
+
+
+def resource_usage(rows):
+    results = []
+    for condition in 'ABC':
+        for stage in ('writer', 'reader'):
+            calls = [r[stage] for r in rows if r['condition'] == condition and r[stage] is not None]
+            if not calls:
+                continue
+            latency = [t['latency_ms'] for t in calls if t.get('latency_ms') is not None]
+            tokens = [(t.get('usage') or {})['total_tokens'] for t in calls
+                      if type((t.get('usage') or {}).get('total_tokens')) is int]
+            results.append(dict(condition=condition, stage=stage, calls=len(calls),
+                                latency_ms=[median(latency) if latency else None, len(latency)],
+                                tokens=[sum(tokens) if tokens else None, len(tokens)]))
+    return results
 
 
 def write_json(path, data):

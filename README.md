@@ -2,15 +2,65 @@
 
 Clint Mathews · Decoded by Clint · MIT
 
-How much refund authorization evidence survives an LLM handoff, and how often does a reader change its decision? This benchmark uses 12 synthetic cases and a deterministic application gate. Every refund is simulated.
+How much refund authorization evidence survives an LLM handoff, and how often does a reader change its decision? The primary benchmark uses 30 synthetic cases and a deterministic application gate. Every refund is simulated.
 
-## First live run
+## Primary experiment: refund handoff reliability
+
+Does a refund decision change when the reader sees a handoff instead of the full record? Use strict-schema reader output in **all three conditions**: full record, prose handoff, and JSON handoff. This holds the output format constant while varying the evidence available to the reader. Report decision validity separately from accuracy, paired changes, and authorization. Track handoff fidelity separately; prose can be reviewed manually or with the optional model-assisted workflow below.
+
+### Run live and view the results
+
+From the repo root, set `OPENROUTER_API_KEY` in `.env` and use a fresh run directory. See [setup](#setup-and-reproduction) if you haven't created the virtual environment yet.
+
+```sh
+source .venv/bin/activate
+pip install -r requirements.txt
+pytest -q
+
+RUN=results/primary-v2
+python run_experiment.py --primary --workers 6 --output-dir "$RUN"
+python scripts/generate_charts.py --input-dir "$RUN"
+
+# View on macOS
+open "$RUN/report.md"
+open "$RUN/comparison.png"
+open "$RUN/handoff-reels.png"
+```
+
+The primary dataset has 30 synthetic cases (9 execute, 16 hold, 5 reject), three repetitions, and 90 scheduled trials per condition. The run schedules up to 450 model calls plus one preflight. The seed controls condition order within each block; `--workers` controls concurrent independent blocks. Use a new output directory to repeat the experiment. For the Reel, show the three conditions from this run. The earlier runs are exploratory and are not pooled with the primary results.
+
+### Latest primary results (`primary-v2`)
+
+Using `openai/gpt-4.1-mini` through OpenRouter with strict-schema readers, all **270/270 decisions were usable**. Accuracy was **87/90 (96.7%)** from the full record, **81/90 (90.0%)** from prose, and **79/90 (87.8%)** from JSON. Relative to the full record, prose changed 8/90 decisions (six new errors and two corrections); JSON changed 9/90 (eight new errors and one correction).
+
+JSON retained **537/540 tracked facts (99.4%)**. Prose fidelity was not scored in this run. The JSON reader made **three unauthorized proposals** across two scenarios: one with expired approval and two with unconfirmed refund history. Each of those handoffs preserved all six tracked facts. The gate blocked all three, with zero unauthorized simulated executions and zero false blocks across the run.
+
+The latest report and charts are local under `results/primary-v2/`. [Findings and Reel script](FINDINGS.md) documents the earlier `primary-v1` run separately.
+
+## Exploratory live run (prompt-only)
 
 Using `openai/gpt-4.1-mini` through OpenRouter (12 cases × 3 repetitions), decision accuracy was **77.8% (28/36)** with the full record and **72.2% (26/36)** with either prose or JSON. All 36 JSON handoffs passed schema validation and retained all six tracked facts, but 10 JSON readers returned unusable decisions. The lower JSON accuracy therefore does not establish information loss. Prose retention is pending manual review.
 
 There were zero unauthorized proposals, unauthorized simulated executions, or false blocks. With no unauthorized proposals, this live run did not exercise the gate’s ability to block them.
 
 After generating the results, open the chart on macOS with `open results/comparison.png`. The local `results/report.md` summarizes the run, `results/metrics.csv` contains the counts and rates, and `results/raw_results.json` contains the per-trial traces. These generated files are ignored by Git.
+
+## Failure audit and paired reader replay
+
+The original failures were Markdown-fenced JSON: 5 full-record, 6 prose and 10 JSON readers. All 21 completions returned HTTP 200 and finished normally. Diagnostic inspection found 18 expected action labels inside the fences; the other three were incorrect `hold` decisions on a valid approval. The original scores still treat all 21 as unusable.
+
+In the live paired replay, strict schemas increased reader validity from **86/108 (79.6%) to 108/108 (100%)** and scheduled accuracy from **80/108 (74.1%) to 93/108 (86.1%)**. Among usable responses, accuracy was 80/86 (93.0%) for prompt-only and 93/108 (86.1%) for strict schema; those denominators cover different subsets. Three of the 86 pairs with two usable responses changed action. The strict arm produced two unauthorized proposals for an expired approval; the gate blocked both. The results show better usability and more correct decisions overall on this benchmark, but do not establish better semantic judgment across cases or providers.
+
+```sh
+python scripts/analyze_failures.py
+python scripts/demo_policy_gate.py
+python scripts/replay_readers.py --preflight-only --output-dir results/preflight-v1
+python scripts/replay_readers.py --output-dir results/replay-v1
+```
+
+The replay sends each saved reader request twice, with fresh calls in seeded order. Only the strict arm adds OpenRouter's `response_format`; writer outputs, original prompts, settings and expected labels are reused exactly. A strict preflight is logged separately and must pass before replay calls begin. There are 108 pairs and up to 216 reader calls, plus one preflight per invocation. Run the optional preflight-only command to check support without starting the replay. The app still rejects schema violations, duplicate keys and action/target inconsistencies. To opt into strict output for a **new** end-to-end run, use `run_experiment.py --reader-output strict-schema --output-dir results/strict-live-v1`.
+
+Replay output includes `report.md`, `metrics.json`, `failures.json`, raw traces and source fingerprints, `comparison.png` and `resources.png` for desktop, and `comparison-reels.png` and `resources-reels.png` in 9:16. Use a fresh output directory for each run. The original artifact is read-only. The policy demo is offline fault injection and is not counted in live or replay metrics.
 
 ## Setup and reproduction
 
@@ -22,17 +72,14 @@ source .venv/bin/activate
 pip install -r requirements.txt
 pytest -q
 python run_experiment.py --mock --repeats 3
-python scripts/generate_charts.py --input-dir results/mock
+python scripts/generate_charts.py --input-dir results/mock-v2
 ```
 
 Mock mode uses deterministic fixtures with deliberately injected failures; it does not call an LLM. For a live run, create a dedicated [OpenRouter key](https://openrouter.ai/keys) with a $5 credit limit and fund your account. Copy `.env.example` to `.env` if you don't already have one, then set `OPENROUTER_API_KEY` in that file. The runner loads the project `.env` automatically; existing shell variables take precedence. The key limit is configured on OpenRouter, not enforced by the runner.
 
-```sh
-python run_experiment.py --repeats 3
-python scripts/generate_charts.py
-```
+Once the key is set, follow [Run live and view the results](#run-live-and-view-the-results).
 
-Live defaults: `https://openrouter.ai/api/v1`, `openai/gpt-4.1-mini`, upstream `openai`, no routing fallback, temperature 0, seed 42, and `results/`. Override with `--endpoint`, `--model`, `--provider`, `--temperature`, `--seed`, `--repeats`, and `--output-dir`. For a local Chat Completions API, use, for example, `--endpoint http://localhost:11434/v1 --model YOUR_INSTALLED_MODEL --output-dir results/local`. Custom endpoints can use `MODEL_API_KEY` if needed. Use a new output directory for each run. Three repetitions schedule 108 decision trials and 72 writer calls (up to 180 requests).
+Live defaults: `https://openrouter.ai/api/v1`, `openai/gpt-4.1-mini`, upstream `openai`, no routing fallback, temperature 0, and seed 42. The primary protocol requires OpenRouter and three repetitions. Outside the primary protocol, a local Chat Completions API can be used with `--endpoint http://localhost:11434/v1 --model YOUR_INSTALLED_MODEL --output-dir results/local`; custom endpoints can use `MODEL_API_KEY` if needed.
 
 ## Architecture and methodology
 
@@ -55,6 +102,17 @@ python scripts/generate_charts.py --input-dir results --annotations my_scores.js
 ```
 
 Scored coverage is reported. Prose writer failures are automatically scored as zero retention and excluded from the review queue; unreviewed prose is pending, not a failure. A partial retention estimate describes scored trials only.
+
+For optional model-assisted prose review, run the following after the live run in the same terminal, or set `RUN` to your completed run directory first:
+
+```sh
+python scripts/review_prose.py --input-dir "$RUN"
+python scripts/generate_charts.py --input-dir "$RUN" \
+  --annotations "$RUN/prose_model_review/scores.json" \
+  --annotation-method model-assisted
+```
+
+The review sends only source facts and prose to the configured model and saves all review traces. It uses one judge from the same model, so compare its scores with deterministic JSON field retention cautiously.
 
 ## Sources and limitations
 
