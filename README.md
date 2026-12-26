@@ -149,9 +149,36 @@ python scripts/generate_charts.py --input-dir "$RUN" \
 
 The review sends only source facts and prose to the configured model and saves all review traces. It uses one judge from the same model, so compare its scores with deterministic JSON field retention cautiously.
 
-## Sources and limitations
+## Research and Further Reading
 
-- Sun et al., [*State in Plain Words: How Language Reshapes Work Across LLM Agent Handoffs*](https://arxiv.org/abs/2612.40097) ([HTML v1](https://arxiv.org/html/2612.40097v1)): research inspiration. This is a different benchmark, not a replication.
-- [OpenAI Agents SDK handoff documentation](https://openai.github.io/openai-agents-python/handoffs/): context isolation and application-state design reference. The implementation uses plain Python and HTTP.
+This project explores the distinction between information fidelity, decision correctness, and execution authorization in multi-agent LLM workflows.
+
+### Research
+
+- [State in Plain Words: How Language Reshapes Work Across LLM Agent Handoffs (2026)](https://arxiv.org/abs/2612.40097) — Primary research inspiration for investigating semantic state changes across agent handoffs.
+- [Why Do Multi-Agent LLM Systems Fail? (NeurIPS 2025)](https://arxiv.org/abs/2503.13657) — A systematic taxonomy of multi-agent failure modes, including inter-agent misalignment and verification failures.
+- [τ-bench: A Benchmark for Tool-Agent-User Interaction in Real-World Domains (2024)](https://arxiv.org/abs/2406.12045) — Evaluates agent reliability, policy adherence, and tool interactions in realistic business workflows.
+
+### Agent architecture and evaluation
+
+- [OpenAI Agents SDK — Handoffs](https://openai.github.io/openai-agents-python/handoffs/)
+- [OpenAI Agents SDK — Agent Orchestration](https://openai.github.io/openai-agents-python/multi_agent/)
+- [Anthropic — Building Effective Agents](https://www.anthropic.com/research/building-effective-agents)
+- [Anthropic — Demystifying Evals for AI Agents](https://www.anthropic.com/research/demystifying-evals-for-ai-agents)
+
+### Structured outputs
+
+- [OpenAI — Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs?api-mode=chat)
+- [OpenRouter — Structured Outputs](https://openrouter.ai/docs/guides/features/structured-outputs)
+- [JSON Schema — Object Validation](https://json-schema.org/understanding-json-schema/reference/object)
+
+### Security and authorization
+
+- [OWASP — LLM06:2025 Excessive Agency](https://genai.owasp.org/llmrisk/llm062025-excessive-agency/)
+- [OWASP — Authorization Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html)
+
+These references motivate the research questions and architectural principles explored in this project. The experiment is an independent, small-scale investigation, not a replication of the cited research benchmarks.
+
+## Limitations
 
 The benchmark is small and descriptive. Repetitions do not add case diversity; a fixed order seed does not make inference deterministic. Model aliases and upstream implementations can change. B versus C compares complete protocols (including writer prompts and validation), not serialization alone. Prose scoring involves reviewer judgment. Schema validity is neither factual accuracy nor authorization. The gate has no production identity, persistence, transaction or concurrency guarantees.
